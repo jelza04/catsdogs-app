@@ -1,0 +1,42 @@
+# Generates traffic for 5 minutes so the "request rate" and "latency" panels have data.
+# 10 parallel workers keep calling the home page, the vote API and /api/votes.
+# Reuses the app image (it has Node.js), so nothing new has to be downloaded.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catsdogs-loadgen
+  namespace: default
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: catsdogs-loadgen
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgen
+          image: jiyajabi/catsdogs:v2
+          command: ["node", "-e"]
+          args:
+            - |
+              const base = 'http://catsdogs-svc';
+              const end = Date.now() + 5 * 60 * 1000;
+              let ok = 0, fail = 0;
+              async function worker() {
+                while (Date.now() < end) {
+                  try {
+                    await fetch(base + '/');
+                    await fetch(base + '/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ animal: Math.random() < 0.6 ? 'cats' : 'dogs' }) });
+                    await fetch(base + '/api/votes');
+                    ok += 3;
+                  } catch (e) { fail++; await new Promise((r) => setTimeout(r, 500)); }
+                }
+              }
+              const t = setInterval(() => console.log(new Date().toISOString() + ' requests ok=' + ok + ' failed=' + fail), 10000);
+              Promise.all(Array.from({ length: 10 }, worker)).then(() => { clearInterval(t); console.log('done ok=' + ok + ' failed=' + fail); });
+          resources:
+            requests: { cpu: "100m", memory: "64Mi" }
+            limits: { cpu: "500m", memory: "128Mi" }

@@ -1,0 +1,17 @@
+{
+  "name": "catsdogs",
+  "version": "1.0.0",
+  "description": "Cats vs Dogs voting web app (DevOps ETE)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/app.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "prom-client": "^15.1.3"
+  }
+}

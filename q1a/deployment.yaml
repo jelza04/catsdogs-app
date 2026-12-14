@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catsdogs
+  labels:
+    app: catsdogs
+spec:
+  replicas: 2                      # Task 1: two replicas
+  selector:
+    matchLabels:
+      app: catsdogs
+  strategy:
+    type: RollingUpdate            # Task 5: rolling update
+    rollingUpdate:
+      maxSurge: 1                  # at most 1 extra pod during update
+      maxUnavailable: 0            # never drop below desired count (zero downtime)
+  template:
+    metadata:
+      labels:
+        app: catsdogs
+    spec:
+      containers:
+        - name: catsdogs
+          image: jiyajabi/catsdogs:v1   # our Cats vs Dogs app, version 1
+          ports:
+            - containerPort: 3000
+          resources:               # Task 3: requests and limits
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:          # only send traffic to ready pods
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10

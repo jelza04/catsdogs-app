@@ -1,0 +1,29 @@
+# Task 1: tell Prometheus to scrape the Cats vs Dogs app.
+#
+# The app itself is the "exporter": it uses the prom-client library and exposes
+# /metrics (http_requests_total, http_request_duration_seconds, catsdogs_votes_total,
+# process CPU/memory...). Kubernetes-level metrics come from two exporters that
+# kube-prometheus-stack already runs:
+#   - kube-state-metrics  -> pod/deployment state (replicas available, limits...)
+#   - kubelet / cAdvisor  -> container CPU and memory usage
+#
+# The Prometheus Operator turns this ServiceMonitor into a scrape job in prometheus.yml
+# named "serviceMonitor/default/catsdogs/0".
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: catsdogs
+  namespace: default
+  labels:
+    app: catsdogs
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: catsdogs              # finds the Service catsdogs-svc (q1a/service.yaml)
+  namespaceSelector:
+    matchNames: [default]
+  endpoints:
+    - port: http                 # the *name* of the Service port
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,43 @@
+# Task 1: a one-time background task.
+# It "seeds" the app with 10 sample votes through the Service, then prints the totals.
+# It reuses the app's own image (it already contains Node.js), so nothing new is pulled.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catsdogs-seed-votes
+  labels:
+    app: catsdogs
+spec:
+  backoffLimit: 2                   # retry at most 2 times if it fails
+  ttlSecondsAfterFinished: 3600     # clean the Job up 1 hour after it finishes
+  template:
+    metadata:
+      labels:
+        app: catsdogs-job           # different label, so the Service never sends traffic here
+    spec:
+      restartPolicy: Never          # Jobs must use Never or OnFailure
+      containers:
+        - name: seed
+          image: jiyajabi/catsdogs:v2
+          command: ["node", "-e"]
+          args:
+            - |
+              const url = 'http://catsdogs-svc';
+              (async () => {
+                console.log('Seeding sample votes into ' + url);
+                for (let i = 0; i < 10; i++) {
+                  const animal = i % 3 === 0 ? 'dogs' : 'cats';
+                  const r = await fetch(url + '/vote', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ animal }),
+                  });
+                  console.log('vote ' + (i + 1) + ': ' + animal + ' -> HTTP ' + r.status);
+                }
+                const info = await (await fetch(url + '/api/info')).json();
+                console.log('App version: ' + info.version + ', answered by pod ' + info.pod);
+                console.log('Seed job finished OK');
+              })().catch((e) => { console.error(e); process.exit(1); });
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }

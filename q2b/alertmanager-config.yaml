@@ -1,0 +1,32 @@
+# Task 2: Alertmanager configuration (as installed with the kube-prometheus-stack Helm chart,
+# release "kube-prometheus-stack", namespace "monitoring").
+#
+# Any alert carrying the label  notify="email"  (all catsdogs alerts do) is e-mailed to the
+# operations team's on-call mailbox. Mail goes to Mailpit, a test SMTP server running in the
+# cluster (namespace "mail"), so you can see the notification e-mails in its web UI.
+#
+# This is ALREADY APPLIED on your cluster. It is the "alertmanager:" section of
+# monitoring-values.yaml. Shown separately here because the question asks for it.
+global:
+  resolve_timeout: 5m
+  smtp_from: alertmanager@z2h.local
+  smtp_smarthost: mailpit.mail.svc.cluster.local:1025
+  smtp_require_tls: false
+
+route:
+  receiver: "null"              # default: drop alerts that don't match a route below
+  group_by: [alertname, namespace]
+  group_wait: 10s               # wait 10s to bundle alerts that fire together
+  group_interval: 1m
+  repeat_interval: 4h           # re-send a still-firing alert every 4h
+  routes:
+    - matchers:
+        - notify = "email"
+      receiver: email
+
+receivers:
+  - name: "null"
+  - name: email                 # the operations team
+    email_configs:
+      - to: oncall@z2h.local
+        send_resolved: true     # also e-mail when the problem is fixed

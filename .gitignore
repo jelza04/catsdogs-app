@@ -1,0 +1,13 @@
+# screenshots and the submission document
+screenshots/
+*.docx
+~$*
+*.pdf
+
+# guides (keep only READMEs)
+*.md
+!README.md
+
+# dependencies
+node_modules/
+npm-debug.log

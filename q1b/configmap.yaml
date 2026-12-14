@@ -1,0 +1,13 @@
+# Task 3: non-sensitive application configuration.
+# The app reads these as environment variables (see catsdogs-app/src/app.js).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catsdogs-config
+  labels:
+    app: catsdogs
+data:
+  APP_TITLE: "Cats vs Dogs (from ConfigMap)"
+  THEME_COLOR: "#0f766e"          # header colour on the page
+  APP_ENV: "staging"
+  DB_HOST: "catsdogs-db.default.svc.cluster.local"

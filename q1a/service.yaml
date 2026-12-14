@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: catsdogs-svc
+  labels:
+    app: catsdogs                  # Q2.b: the ServiceMonitor finds this Service by this label
+spec:
+  type: NodePort                   # Task 2: expose the app outside the cluster
+  selector:
+    app: catsdogs                  # must match the pod labels in deployment.yaml
+  ports:
+    - name: http                   # Q2.b: the ServiceMonitor scrapes the port by this name
+      port: 80                     # service port (inside cluster)
+      targetPort: 3000             # container port (app listens on 3000)
+      nodePort: 30090              # external port (range 30000-32767); 30080 is taken by an old lab

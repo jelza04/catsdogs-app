@@ -1,0 +1,172 @@
+# Q2.a: CI/CD pipeline for the Cats vs Dogs app
+#
+#   push to main ──► Build ──► Test ──► Publish (Docker Hub) ──► Deploy (Kubernetes)
+#
+# Build / Test / Publish run on GitHub's cloud runners (ubuntu-latest).
+# Deploy runs on a SELF-HOSTED runner on the laptop, because the Kubernetes cluster
+# (Docker Desktop) is only reachable from that machine.
+#
+# The app lives in the catsdogs-app/ folder of this repository.
+#
+# Repository secrets needed (Settings -> Secrets and variables -> Actions):
+#   DOCKERHUB_USERNAME  = jiyajabi
+#   DOCKERHUB_TOKEN     = a Docker Hub access token (Read & Write)
+
+name: CI-CD
+
+on:
+  push:
+    branches: [main]          # Task 1: runs automatically on every push to main
+    paths:                    # ...that changes the app or this pipeline
+      - "catsdogs-app/**"
+      - ".github/workflows/ci-cd.yml"
+  workflow_dispatch:          # also allows a manual "Run workflow" button
+
+env:
+  IMAGE: jiyajabi/catsdogs
+  TAG: build-${{ github.run_number }}   # unique version per pipeline run, e.g. build-7
+
+jobs:
+  # ---------------- Task 2: build the app and its Docker image ----------------
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: catsdogs-app
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: catsdogs-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the source compiles
+        run: node --check src/app.js && node --check src/server.js
+
+      - name: Build Docker image
+        run: |
+          docker build --build-arg APP_VERSION=${TAG} -t ${IMAGE}:${TAG} .
+          docker image ls ${IMAGE}
+
+      - name: Save image as an artifact for the next jobs
+        run: docker save ${IMAGE}:${TAG} | gzip > image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: catsdogs-app/image.tar.gz
+          retention-days: 1
+
+  # ---------------- Task 3: automated tests ----------------
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: catsdogs-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: catsdogs-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (npm test)
+        run: npm test
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+          path: catsdogs-app
+
+      - name: Smoke test the Docker image
+        run: |
+          docker load < image.tar.gz
+          docker run -d --name smoke -p 3000:3000 ${IMAGE}:${TAG}
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:3000/health; then echo; echo "Health check passed"; break; fi
+            sleep 1
+          done
+          curl -fs http://localhost:3000/health | grep -q '"ok"'
+          curl -fs http://localhost:3000/ | grep -q "Version ${TAG}"
+          echo "Page shows Version ${TAG}"
+          docker rm -f smoke
+
+  # ---------------- Task 4: publish the image to Docker Hub ----------------
+  publish:
+    name: Publish to Docker Hub
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          docker load < image.tar.gz
+          docker tag ${IMAGE}:${TAG} ${IMAGE}:latest
+          docker push ${IMAGE}:${TAG}
+          docker push ${IMAGE}:latest
+          echo "Pushed ${IMAGE}:${TAG} and ${IMAGE}:latest" >> $GITHUB_STEP_SUMMARY
+
+  # ---------------- Task 5: deploy to Kubernetes ----------------
+  deploy:
+    name: Deploy to Kubernetes
+    needs: publish
+    runs-on: [self-hosted, Windows]
+    steps:
+      - name: Show cluster
+        shell: powershell
+        run: |
+          kubectl config use-context docker-desktop
+          kubectl get nodes
+
+      # Docker Desktop's Kubernetes nodes can always use images that exist on the
+      # host, so pull it here first (its registry proxy sometimes fails on docker.io).
+      - name: Pull the new image onto this machine
+        shell: powershell
+        run: |
+          docker pull ${{ env.IMAGE }}:${{ env.TAG }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Rolling update to the new image
+        shell: powershell
+        run: |
+          kubectl set image deployment/catsdogs catsdogs=${{ env.IMAGE }}:${{ env.TAG }}
+          kubectl annotate deployment/catsdogs kubernetes.io/change-cause="CI/CD run ${{ github.run_number }}: ${{ env.TAG }} (commit ${{ github.sha }})" --overwrite
+          kubectl rollout status deployment/catsdogs --timeout=180s
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # ---------------- Task 6: verify ----------------
+      - name: Verify the new version is running
+        shell: powershell
+        run: |
+          kubectl get deployment catsdogs -o wide
+          kubectl get pods -l app=catsdogs -o wide
+          kubectl rollout history deployment/catsdogs
+          $image = kubectl get deployment catsdogs -o jsonpath="{.spec.template.spec.containers[0].image}"
+          Write-Host "Deployment image is now: $image"
+          if ($image -ne "${{ env.IMAGE }}:${{ env.TAG }}") { Write-Error "wrong image"; exit 1 }
+          kubectl run verify-${{ github.run_number }} --rm -i --restart=Never --image=${{ env.IMAGE }}:${{ env.TAG }} --command -- node -e "fetch('http://catsdogs-svc/health').then(r=>r.json()).then(j=>{console.log('Service answered:',JSON.stringify(j)); if(j.version!=='${{ env.TAG }}') process.exit(1)})"
+          if ($LASTEXITCODE -ne 0) { exit 1 }

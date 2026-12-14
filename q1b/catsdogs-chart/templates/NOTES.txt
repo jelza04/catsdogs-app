@@ -1,0 +1,9 @@
+Cats vs Dogs is deployed as release "{{ .Release.Name }}" (revision {{ .Release.Revision }}) in namespace "{{ .Release.Namespace }}".
+
+Environment : {{ .Values.config.appEnv }}
+Theme colour: {{ .Values.config.themeColor }}
+Image       : {{ .Values.image.repository }}:{{ .Values.image.tag }}
+
+Open it:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "catsdogs.fullname" . }} 8081:{{ .Values.service.port }}
+  then browse http://localhost:8081

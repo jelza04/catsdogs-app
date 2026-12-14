@@ -1,63 +1,62 @@
-# DevOps ETE (MCA523-5): how to do the whole paper
+# DevOps Assignment: Kubernetes, CI/CD, Monitoring and Docker
 
-Question paper: [ETE_MCA523-5_DevOps_C2.pdf](ETE_MCA523-5_DevOps_C2.pdf)
+A hands-on DevOps assignment. I used a small Node.js voting app (Cats vs Dogs) to practise each concept end to end on a local Kubernetes cluster (Docker Desktop).
 
-Do the questions **in this order**. Each one builds on the one before it.
+## What was practised
 
-| # | Question | Guide | Marks |
-|---|---|---|---|
-| 1 | Q1.a: Deployment, Service, resources, scaling, rolling update | [q1a/Q1a-GUIDE.md](q1a/Q1a-GUIDE.md) | 5 |
-| 2 | Q1.b: Job, CronJob, ConfigMap, Secret, Helm | [q1b/Q1b-GUIDE.md](q1b/Q1b-GUIDE.md) | 5 |
-| 3 | Q2.a: CI/CD with GitHub Actions → Docker Hub → Kubernetes | [q2a/Q2a-GUIDE.md](q2a/Q2a-GUIDE.md) | 10 |
-| 4 | Q2.b: Prometheus, Alertmanager, Grafana | [q2b/Q2b-GUIDE.md](q2b/Q2b-GUIDE.md) | 10 |
-| 5 | Q3: Node.js + Git + PR + GitHub Actions + Docker Hub + Compose with MongoDB | [q3/Q3-GUIDE.md](q3/Q3-GUIDE.md) | 20 |
+| Part | Topic | What was done |
+|---|---|---|
+| 1 | Kubernetes basics | Deployment with 2 replicas, NodePort Service, CPU and memory requests and limits, scaling to 4 replicas, rolling update from v1 to v2, readiness and liveness probes |
+| 2 | Kubernetes workloads and config | One-time Job, scheduled CronJob, ConfigMap and Secret injected into pods, Helm chart installed and then upgraded after a value change |
+| 3 | CI/CD with GitHub Actions | Pipeline on every push: Build → Test → Publish to Docker Hub → Deploy to Kubernetes (self-hosted runner), then verify the rollout |
+| 4 | Monitoring and alerting | Prometheus scraping the app's `/metrics`, alert rules, Alertmanager e-mail notifications, Grafana dashboard, simulated CPU load and an outage |
+| 5 | Git, Docker and Compose | Separate Node.js + MongoDB notes app: feature branch merged through a pull request, GitHub Actions CI, Dockerfile, image pushed to Docker Hub, docker-compose with a network and a persistent volume |
 
-## Folder layout
-
-```
-ete/
-├── .github/workflows/ci-cd.yml   Q2.a pipeline (builds catsdogs-app/)
-├── catsdogs-app/        the Cats vs Dogs app (Q1, Q2)
-├── q1a/                 deployment.yaml, service.yaml
-├── q1b/                 job, cronjob, configmap, secret, deployment-with-config, Helm chart
-├── q2a/                 guide only (the pipeline file lives in catsdogs-app)
-├── q2b/                 ServiceMonitor, alert rules, Alertmanager config, Grafana dashboard, load generator
-├── q3/notes-app/        a separate small Node.js + MongoDB app. Becomes its own GitHub repo
-└── screenshots/         YOU put all screenshots here (see below)
-```
-
-## Your accounts (used in the commands)
-
-- **GitHub:** `jelza04`
-- **Docker Hub:** `jiyajabi`
-
-If either is different, replace it everywhere you see it.
-
-## Screenshots: naming rules (important)
-
-The final submission document will be generated from this folder, so the names must follow this pattern:
+## Repository layout
 
 ```
-screenshots/
-├── q1a/  01-deployment-yaml.png, 02-service-yaml.png, ...
-├── q1b/
-├── q2a/
-├── q2b/
-└── q3/
+.
+├── .github/workflows/ci-cd.yml   CI/CD pipeline (builds catsdogs-app/)
+├── catsdogs-app/                 Cats vs Dogs voting app (Express, Prometheus metrics, tests, Dockerfile)
+├── q1a/                          Deployment and Service manifests
+├── q1b/                          Job, CronJob, ConfigMap, Secret, Deployment using config, Helm chart
+├── q2b/                          ServiceMonitor, alert rules, Alertmanager config, Grafana dashboard, load generator
+└── q3/notes-app/                 Notes app with MongoDB (also its own repo: github.com/jelza04/notes-app)
 ```
 
-- Each guide tells you **exactly** what to capture and what to name it (look for 📸).
-- Use **PNG**. On Windows press **Win + Shift + S**, select the area, then paste into Paint and save. Or use the Snipping Tool's save button.
-- Make the terminal text readable: maximise the window and use a big enough font. Include the **command you typed** in the shot, not only its output.
-- If one output is too long for one shot, save it as `05a-...png`, `05b-...png`.
-- Any extra screenshot you take that isn't in the list is fine. Give it a name that says what it shows.
+## Tools used
 
-## Before every session
+Docker Desktop (Kubernetes), kubectl, Helm, GitHub Actions, Docker Hub, kube-prometheus-stack (Prometheus, Alertmanager, Grafana), Mailpit (test SMTP server), docker compose, MongoDB.
 
-1. Start **Docker Desktop** and wait until it says *Engine running* and *Kubernetes running*.
-2. Open the `ete` folder in VS Code. Open a terminal with **Ctrl + `**.
-3. Check the cluster:
-   ```
-   kubectl config current-context     # must print docker-desktop
-   kubectl get nodes                  # all Ready
-   ```
+## Images
+
+- `jiyajabi/catsdogs`: tags `v1`, `v2`, and `build-<run number>` from the pipeline
+- `jiyajabi/notes-app`: tags `1.0.0` and `latest`
+
+## Running it
+
+Requires Docker Desktop with Kubernetes enabled.
+
+```
+# Kubernetes basics
+kubectl apply -f q1a/
+
+# Workloads and config
+kubectl apply -f q1b/configmap.yaml -f q1b/secret.yaml -f q1b/job.yaml -f q1b/cronjob.yaml
+helm install catsdogs q1b/catsdogs-chart -n catsdogs-helm --create-namespace
+
+# Notes app with MongoDB
+cd q3/notes-app
+docker compose up -d
+```
+
+The voting app is served on NodePort 30090 (http://localhost:30090), and the notes app on http://localhost:3000.
+
+## What I learned
+
+- Requests and limits decide scheduling and the QoS class. A pod can't use more CPU than its limit; it gets throttled instead.
+- Rolling updates with `maxUnavailable: 0` keep the app available while pods are replaced.
+- A CI token needs the right scope. A read-only Docker Hub token logs in fine but can't push.
+- An alert only fires after its condition lasts longer than its `for` duration, so very short outages don't trigger notifications.
+- `depends_on` with `condition: service_healthy` depends on a realistic health-check timeout. A slow first start of MongoDB kept the app waiting until the timeout was increased.
+- A named volume keeps MongoDB data across `docker compose down` and `up`.

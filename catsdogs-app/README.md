@@ -1,6 +1,6 @@
 # Cats vs Dogs app
 
-A small Node.js (Express) voting app used for all the Kubernetes, CI/CD and monitoring questions (Q1.a, Q1.b, Q2.a, Q2.b).
+A small Node.js (Express) voting app used to practise Kubernetes, CI/CD and monitoring in this assignment.
 
 **Docker Hub:** https://hub.docker.com/r/jiyajabi/catsdogs. Tags `v1` and `v2` are already pushed.
 
@@ -56,6 +56,6 @@ docker push jiyajabi/catsdogs:v1
 docker push jiyajabi/catsdogs:v2
 ```
 
-## CI/CD (Q2.a)
+## CI/CD
 
-`.github/workflows/ci-cd.yml`: on every push to `main` it runs **Build → Test → Publish to Docker Hub → Deploy to Kubernetes**. The Deploy job runs on a self-hosted runner on the laptop. The image tag is `build-<run number>`, and the page badge shows it. See [../q2a/Q2a-GUIDE.md](../q2a/Q2a-GUIDE.md).
+`../.github/workflows/ci-cd.yml`: on every push to `main` it runs **Build → Test → Publish to Docker Hub → Deploy to Kubernetes**. The Deploy job runs on a self-hosted runner on the laptop. The image tag is `build-<run number>`, and the page badge shows it.

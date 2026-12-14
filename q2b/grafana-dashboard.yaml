@@ -280,7 +280,7 @@ data:
               },
               "expr": "max(kube_pod_container_resource_limits{namespace=\"default\",container=\"catsdogs\",resource=\"cpu\"})",
               "legendFormat": "CPU limit",
-              "refId": "F"
+              "refId": "F2"
             }
           ],
           "fieldConfig": {
@@ -369,7 +369,7 @@ data:
               },
               "expr": "max(kube_pod_container_resource_limits{namespace=\"default\",container=\"catsdogs\",resource=\"memory\"})",
               "legendFormat": "Memory limit",
-              "refId": "G"
+              "refId": "G2"
             }
           ],
           "fieldConfig": {
@@ -508,7 +508,7 @@ data:
               },
               "expr": "sum(rate(http_requests_total{job=\"catsdogs-svc\",status=~\"5..\"}[1m])) or vector(0)",
               "legendFormat": "5xx errors /s",
-              "refId": "I"
+              "refId": "I2"
             }
           ],
           "fieldConfig": {
@@ -567,7 +567,7 @@ data:
               },
               "expr": "kube_deployment_spec_replicas{namespace=\"default\",deployment=\"catsdogs\"}",
               "legendFormat": "desired",
-              "refId": "J"
+              "refId": "J2"
             }
           ],
           "fieldConfig": {

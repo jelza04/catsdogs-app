@@ -150,6 +150,8 @@ function renderPage() {
   <span class="badge">Version ${escapeHtml(config.version)}</span>
 </header>
 <main>
+  <p style="font-size:18px">🚀 Deployed automatically by GitHub Actions</p>
+
   <div class="vote">
     <form method="post" action="/vote"><input type="hidden" name="animal" value="cats"><button>🐱<span>Cats</span></button></form>
     <form method="post" action="/vote"><input type="hidden" name="animal" value="dogs"><button>🐶<span>Dogs</span></button></form>
